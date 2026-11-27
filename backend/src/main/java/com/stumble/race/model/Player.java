@@ -12,8 +12,6 @@ public class Player {
     private volatile Room room;
     private volatile double x, y, z, ry;
     private volatile boolean jumping;
-    private volatile boolean finished;
-    private volatile double finishTime;
 
     public Player(String id, String name, WebSocketSession session) {
         this.id = id;
@@ -30,22 +28,13 @@ public class Player {
     public double getZ() { return z; }
     public double getRy() { return ry; }
     public boolean isJumping() { return jumping; }
-    public boolean isFinished() { return finished; }
-    public double getFinishTime() { return finishTime; }
 
     public void setPosition(double x, double y, double z, double ry, boolean jumping) {
         this.x = x; this.y = y; this.z = z; this.ry = ry; this.jumping = jumping;
     }
 
-    public void markFinished(double seconds) {
-        this.finished = true;
-        this.finishTime = seconds;
-    }
-
-    public void resetForRace(double[] spawn) {
+    public void resetPosition(double[] spawn) {
         setPosition(spawn[0], spawn[1], spawn[2], 0, false);
-        this.finished = false;
-        this.finishTime = 0;
     }
 
     /** Thread-safe send (the tick thread and the WebSocket threads can both write). */

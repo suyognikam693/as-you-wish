@@ -21,9 +21,7 @@ class GameSocket {
       ws.onmessage = (e) => {
         let msg;
         try { msg = JSON.parse(e.data); } catch { return; }
-        if (msg.serverTime) net.offset = msg.serverTime - Date.now();
         if (msg.type === 'state') { applyState(msg); return; } // high frequency: bypass React
-        if (msg.type === 'countdown') net.startAt = msg.startAt;
         this.emit(msg);
       };
       ws.onclose = () => {

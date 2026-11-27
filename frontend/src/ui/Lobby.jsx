@@ -34,9 +34,9 @@ export default function Lobby({ me, lobby, onStart, onLeave }) {
         </ul>
 
         {isHost ? (
-          <button className="btn primary" onClick={onStart}>Start game</button>
+          <button className="btn primary" onClick={onStart}>Start exploring</button>
         ) : (
-          <p className="muted">Waiting for the host to start…</p>
+          <p className="muted">Waiting for the host to open the world…</p>
         )}
         <button className="btn ghost" onClick={onLeave}>Leave room</button>
       </div>

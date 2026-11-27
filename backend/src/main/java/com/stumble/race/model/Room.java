@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** A race room. All methods are synchronized on the room, so callers can also lock it for compound actions. */
+/** A multiplayer room. All methods are synchronized on the room for compound actions. */
 public class Room {
     public static final int MAX_PLAYERS = 8;
 
@@ -14,7 +14,6 @@ public class Room {
     private final Map<String, Player> players = new LinkedHashMap<>();
     private String hostId;
     private RoomStatus status = RoomStatus.LOBBY;
-    private long startAt;
 
     public Room(String code) { this.code = code; }
 
@@ -42,6 +41,4 @@ public class Room {
     public synchronized String getHostId() { return hostId; }
     public synchronized RoomStatus getStatus() { return status; }
     public synchronized void setStatus(RoomStatus status) { this.status = status; }
-    public synchronized long getStartAt() { return startAt; }
-    public synchronized void setStartAt(long startAt) { this.startAt = startAt; }
 }

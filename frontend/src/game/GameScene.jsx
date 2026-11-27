@@ -5,7 +5,7 @@ import CourseView from './CourseView';
 import LocalPlayer from './LocalPlayer';
 import RemotePlayer from './RemotePlayer';
 
-/** The 3D world. `players` is the room's player list ({id,name}); `game` has spawns and phase. */
+/** The open world. `players` is the room's player list ({id,name}); `game` has player spawns. */
 export default function GameScene({ me, players, game }) {
   const camYaw = useRef(0);
   const playerRef = useRef(null);
@@ -29,7 +29,6 @@ export default function GameScene({ me, players, game }) {
           id={me.id}
           name={myName}
           spawn={spawn}
-          racing={game.phase === 'racing'}
           camYaw={camYaw}
           playerRef={playerRef}
         />

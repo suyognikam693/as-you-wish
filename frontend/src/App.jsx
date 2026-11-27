@@ -6,21 +6,19 @@ import GameScene from './game/GameScene';
 import HUD from './ui/HUD';
 import Lobby from './ui/Lobby';
 import MainMenu from './ui/MainMenu';
-import Results from './ui/Results';
 
 export default function App() {
-  const [screen, setScreen] = useState('menu'); // menu | lobby | game | results
+  const [screen, setScreen] = useState('menu'); // menu | lobby | game
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [me, setMe] = useState(null); // { id, code }
   const [lobby, setLobby] = useState(null); // { hostId, status, players, maxPlayers }
-  const [game, setGame] = useState(null); // { startAt, spawns, phase }
-  const [results, setResults] = useState(null);
+  const [game, setGame] = useState(null); // { spawns }
 
   const backToMenu = (message = '') => {
     socket.close();
     resetNet();
-    setMe(null); setLobby(null); setGame(null); setResults(null);
+    setMe(null); setLobby(null); setGame(null);
     setScreen('menu');
     setError(message);
   };
@@ -34,25 +32,17 @@ export default function App() {
           break;
         case 'lobby':
           setLobby(msg);
-          if (msg.status === 'LOBBY') { setScreen('lobby'); setGame(null); setResults(null); }
+          if (msg.status === 'LOBBY') { setScreen('lobby'); setGame(null); }
           break;
-        case 'countdown':
+        case 'explore':
           net.remote = {};
           for (const pl of msg.players) {
-            if (pl.id === net.selfId) continue; // show everyone else at their spawn during the countdown
+            if (pl.id === net.selfId) continue;
             const [x, y, z] = pl.spawn;
             net.remote[pl.id] = { x, y, z, ry: 0, tx: x, ty: y, tz: z, tr: 0, j: false };
           }
-          setResults(null);
-          setGame({ startAt: msg.startAt, spawns: msg.players, phase: 'countdown' });
+          setGame({ spawns: msg.players });
           setScreen('game');
-          break;
-        case 'go':
-          setGame((g) => (g ? { ...g, phase: 'racing' } : g));
-          break;
-        case 'raceEnd':
-          setResults(msg);
-          setScreen('results');
           break;
         case 'error':
           setError(msg.message);
@@ -94,8 +84,6 @@ export default function App() {
       return code.trim().toUpperCase();
     });
 
-  const isHost = !!(me && lobby && lobby.hostId === me.id);
-
   return (
     <>
       {error && <div className="toast" onClick={() => setError('')}>{error}</div>}
@@ -108,19 +96,9 @@ export default function App() {
 
       {screen === 'game' && me && lobby && game && (
         <>
-          <GameScene key={game.startAt} me={me} players={lobby.players} game={game} />
-          <HUD me={me} players={lobby.players} game={game} maxPlayers={lobby.maxPlayers} />
+          <GameScene key={me.code} me={me} players={lobby.players} game={game} />
+          <HUD me={me} players={lobby.players} code={me.code} onLeave={() => backToMenu()} />
         </>
-      )}
-
-      {screen === 'results' && me && results && (
-        <Results
-          me={me}
-          results={results}
-          isHost={isHost}
-          onBack={() => socket.send({ type: 'reset' })}
-          onLeave={() => backToMenu()}
-        />
       )}
     </>
   );

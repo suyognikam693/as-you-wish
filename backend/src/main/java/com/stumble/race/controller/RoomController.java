@@ -35,7 +35,7 @@ public class RoomController {
         Room room = found.get();
         synchronized (room) {
             if (room.getStatus() != RoomStatus.LOBBY) {
-                return ResponseEntity.status(409).body(Map.of("error", "That race has already started. Wait for the next one."));
+                return ResponseEntity.status(409).body(Map.of("error", "That room is already exploring."));
             }
             if (room.size() >= Room.MAX_PLAYERS) {
                 return ResponseEntity.status(409).body(Map.of("error", "That room is full."));

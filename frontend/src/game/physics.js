@@ -1,7 +1,7 @@
-import { PLAYER, SOLIDS, getBox } from './course';
+import { PLAYER } from './course';
+import { GLB_COLLIDERS } from './CourseView';
 
-// Simple kinematic character physics: gravity, jumping, and box collisions
-// (boxes may be rotated around Y and may move, e.g. the hammer and sliding walls).
+// Simple kinematic movement and collision against the ground model's mesh bounds.
 
 export const FIXED_DT = 1 / 120;
 const STEP = 0.35; // how far below a surface you can be and still land on it
@@ -11,7 +11,7 @@ export function createPlayerState(spawn) {
 }
 
 /** input: { dx, dz } desired world direction (|v| <= 1), { jump } boolean. */
-export function stepPlayer(p, input, t, dt) {
+export function stepPlayer(p, input, dt) {
   const { radius: R, height: H } = PLAYER;
 
   const k = Math.min(1, (p.grounded ? 18 : 6) * dt);
@@ -29,11 +29,10 @@ export function stepPlayer(p, input, t, dt) {
   p.z += p.vz * dt;
   p.grounded = false;
 
-  for (const s of SOLIDS) {
-    const b = getBox(s, t);
+  const resolveBox = (b) => {
     const top = b.cy + b.hy;
     const bottom = b.cy - b.hy;
-    if (p.y >= top || p.y + H <= bottom) continue;
+    if (p.y >= top || p.y + H <= bottom) return;
 
     // Player position in the box's local frame (rotation about Y by b.rot).
     const cos = Math.cos(b.rot);
@@ -45,7 +44,7 @@ export function stepPlayer(p, input, t, dt) {
 
     const ox = b.hx + R - Math.abs(lx);
     const oz = b.hz + R - Math.abs(lz);
-    if (ox <= 0 || oz <= 0) continue;
+    if (ox <= 0 || oz <= 0) return;
 
     if (p.vy <= 0 && p.y >= top - STEP) {
       // Land on top.
@@ -61,5 +60,9 @@ export function stepPlayer(p, input, t, dt) {
       p.x += px * cos + pz * sin;
       p.z += -px * sin + pz * cos;
     }
+  };
+
+  for (const b of GLB_COLLIDERS) {
+    resolveBox(b);
   }
 }

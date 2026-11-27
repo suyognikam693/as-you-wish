@@ -7,8 +7,8 @@ export default function MainMenu({ busy, onCreate, onJoin }) {
 
   return (
     <div className="screen">
-      <h1 className="title">Wobble Run</h1>
-      <p className="subtitle">Race up to 8 friends across floating platforms. First to the finish wins.</p>
+      <h1 className="title">AsYouWish</h1>
+      <p className="subtitle">Explore an open world with up to 8 players.</p>
 
       <div className="card">
         <label className="field">
@@ -17,7 +17,7 @@ export default function MainMenu({ busy, onCreate, onJoin }) {
             className="input"
             value={name}
             maxLength={16}
-            placeholder="e.g. Wobbler"
+            placeholder="Your name"
             onChange={(e) => setName(e.target.value)}
             autoFocus
           />
