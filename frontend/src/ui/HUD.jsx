@@ -36,7 +36,7 @@ export default function HUD({ me, players, code, horde, onLeave }) {
         <div className="monster-warning" role="status">MONSTER NEARBY</div>
       )}
       <div className="hud-help">
-        W/S: forward/back · Q/E: strafe · arrows: move · Space: jump · Enter or left-click: shoot · C: switch camera · A/D or right-drag: look
+        WASD: move · Space: jump · Enter or left-click: shoot · C: switch camera
       </div>
       {horde?.gameOver && (
         <div className="game-over">
