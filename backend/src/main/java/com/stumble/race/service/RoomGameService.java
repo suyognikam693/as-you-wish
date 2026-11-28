@@ -28,6 +28,7 @@ public class RoomGameService {
     private static final int ZOMBIES_PER_ROUND = 10;
     private static final int MAX_ACTIVE_ZOMBIES = 3;
     private static final double ZOMBIE_TOUCH_DISTANCE = 1.15;
+    private static final double ZOMBIE_SEPARATION_DISTANCE = 0.9;
     private static final double ZOMBIE_SPAWN_MIN_DISTANCE = 12;
     private static final double ZOMBIE_SPAWN_MAX_DISTANCE = 14;
     private static final long SHOT_COOLDOWN_MS = 200;
@@ -221,7 +222,7 @@ public class RoomGameService {
             int playerIndex = room.getSpawnedThisRound() % players.size();
             Player target = players.get(playerIndex);
             ThreadLocalRandom random = ThreadLocalRandom.current();
-            double angle = target.getRy() + random.nextDouble(-0.2, 0.2);
+            double angle = random.nextDouble(0, Math.PI * 2);
             double distance = random.nextDouble(ZOMBIE_SPAWN_MIN_DISTANCE, ZOMBIE_SPAWN_MAX_DISTANCE);
             double x = target.getX() + Math.sin(angle) * distance;
             double z = target.getZ() + Math.cos(angle) * distance;
@@ -237,29 +238,69 @@ public class RoomGameService {
     private void moveZombies(Room room) {
         List<Player> players = room.getPlayers();
         if (players.isEmpty()) return;
+        List<Zombie> zombies = room.getZombies();
         double speed = Math.min(2.4, 1.35 + (room.getRound() - 1) * 0.12);
-        for (Zombie zombie : room.getZombies()) {
+        double[] xPositions = new double[zombies.size()];
+        double[] zPositions = new double[zombies.size()];
+        for (int i = 0; i < zombies.size(); i++) {
+            xPositions[i] = zombies.get(i).getX();
+            zPositions[i] = zombies.get(i).getZ();
+        }
+
+        for (int i = 0; i < zombies.size(); i++) {
+            Zombie zombie = zombies.get(i);
             Player target = players.get(0);
             double nearestSquared = Double.POSITIVE_INFINITY;
             for (Player candidate : players) {
-                double dx = candidate.getX() - zombie.getX();
-                double dz = candidate.getZ() - zombie.getZ();
+                double dx = candidate.getX() - xPositions[i];
+                double dz = candidate.getZ() - zPositions[i];
                 double distanceSquared = dx * dx + dz * dz;
                 if (distanceSquared < nearestSquared) {
                     nearestSquared = distanceSquared;
                     target = candidate;
                 }
             }
-            double dx = target.getX() - zombie.getX();
-            double dz = target.getZ() - zombie.getZ();
+            double dx = target.getX() - xPositions[i];
+            double dz = target.getZ() - zPositions[i];
             double distance = Math.hypot(dx, dz);
-            if (distance > 0) {
-                double step = Math.min(distance, speed * 0.05);
-                zombie.move(
-                        zombie.getX() + dx / distance * step,
-                        zombie.getZ() + dz / distance * step,
-                        Math.atan2(dx, dz));
+            if (distance == 0) continue;
+
+            double moveX = dx / distance;
+            double moveZ = dz / distance;
+            double separationX = 0;
+            double separationZ = 0;
+            for (int other = 0; other < zombies.size(); other++) {
+                if (other == i) continue;
+                double awayX = xPositions[i] - xPositions[other];
+                double awayZ = zPositions[i] - zPositions[other];
+                double otherDistance = Math.hypot(awayX, awayZ);
+                if (otherDistance >= ZOMBIE_SEPARATION_DISTANCE) continue;
+                if (otherDistance == 0) {
+                    awayX = i < other ? -1 : 1;
+                    awayZ = 0;
+                    otherDistance = 0.001;
+                }
+                double strength = (ZOMBIE_SEPARATION_DISTANCE - otherDistance)
+                        / ZOMBIE_SEPARATION_DISTANCE;
+                separationX += awayX / otherDistance * strength;
+                separationZ += awayZ / otherDistance * strength;
             }
+
+            moveX += separationX * 2;
+            moveZ += separationZ * 2;
+            double moveLength = Math.hypot(moveX, moveZ);
+            if (moveLength > 0) {
+                moveX /= moveLength;
+                moveZ /= moveLength;
+            } else {
+                moveX = dx / distance;
+                moveZ = dz / distance;
+            }
+            double step = Math.min(distance, speed * 0.05);
+            zombie.move(
+                    xPositions[i] + moveX * step,
+                    zPositions[i] + moveZ * step,
+                    Math.atan2(moveX, moveZ));
         }
     }
 

@@ -1,21 +1,89 @@
-import { Suspense, useEffect, useRef, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Canvas, useFrame } from '@react-three/fiber';
 import { Environment } from '@react-three/drei';
 import CameraController from './CameraController';
 import CourseView from './CourseView';
 import LocalPlayer from './LocalPlayer';
 import RemotePlayer from './RemotePlayer';
 import Zombie from './Zombie';
+import { net } from '../net/netState';
 import { socket } from '../net/socket';
+
+function BulletTracer({ bullet, onComplete }) {
+  const mesh = useRef();
+  const elapsed = useRef(0);
+  const completed = useRef(false);
+
+  useFrame((_, delta) => {
+    if (!mesh.current || completed.current) return;
+    elapsed.current += delta;
+    const progress = Math.min(elapsed.current / bullet.duration, 1);
+    mesh.current.position.set(
+      bullet.start[0] + (bullet.end[0] - bullet.start[0]) * progress,
+      bullet.start[1] + (bullet.end[1] - bullet.start[1]) * progress,
+      bullet.start[2] + (bullet.end[2] - bullet.start[2]) * progress,
+    );
+    if (progress === 1) {
+      completed.current = true;
+      onComplete(bullet.id);
+    }
+  });
+
+  return (
+    <mesh ref={mesh} position={bullet.start}>
+      <sphereGeometry args={[0.06, 8, 8]} />
+      <meshBasicMaterial color="#fff0a6" toneMapped={false} />
+      <pointLight color="#ffbd50" intensity={4} distance={1.5} decay={2} />
+    </mesh>
+  );
+}
 
 /** The open world. `players` is the room's player list ({id,name}); `game` has player spawns. */
 export default function GameScene({ me, players, game, horde }) {
   const camYaw = useRef(0);
   const playerRef = useRef(null);
+  const nextBulletId = useRef(0);
+  const [bullets, setBullets] = useState([]);
   const [isFirstPerson, setIsFirstPerson] = useState(true);
   const mine = game.spawns.find((s) => s.id === me.id);
   const spawn = mine ? mine.spawn : [0, 0.05, 0];
   const myName = players.find((player) => player.id === me.id)?.name || 'You';
+
+  const shoot = useCallback(() => {
+    if (horde?.gameOver) return;
+    const player = playerRef.current;
+    if (!player) return;
+
+    const yaw = camYaw.current;
+    const dirX = Math.sin(yaw);
+    const dirZ = Math.cos(yaw);
+    const maxDistance = 35;
+    let hitDistance = maxDistance;
+    let hitZombie = null;
+
+    for (const zombie of horde?.zombies || []) {
+      const current = net.zombies[zombie.id];
+      const zombieX = current?.tx ?? zombie.x;
+      const zombieZ = current?.tz ?? zombie.z;
+      const offsetX = zombieX - player.x;
+      const offsetZ = zombieZ - player.z;
+      const along = offsetX * dirX + offsetZ * dirZ;
+      const across = Math.abs(offsetX * dirZ - offsetZ * dirX);
+      if (along >= 0 && along <= hitDistance && across <= 1.1) {
+        hitDistance = along;
+        hitZombie = { ...zombie, ...current };
+      }
+    }
+
+    const start = [player.x + dirX * 0.45, player.y + 1.45, player.z + dirZ * 0.45];
+    const end = hitZombie
+      ? [player.x + dirX * hitDistance, (hitZombie.ty ?? hitZombie.y ?? player.y) + 0.1, player.z + dirZ * hitDistance]
+      : [start[0] + dirX * maxDistance, start[1], start[2] + dirZ * maxDistance];
+    const travelDistance = Math.hypot(end[0] - start[0], end[1] - start[1], end[2] - start[2]);
+    const id = nextBulletId.current++;
+    setBullets((current) => [...current, { id, start, end, duration: Math.max(0.06, travelDistance / 75) }]);
+    socket.send({ type: 'shoot', yaw });
+  }, [horde?.gameOver, horde?.zombies]);
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -25,12 +93,12 @@ export default function GameScene({ me, players, game, horde }) {
         setIsFirstPerson((current) => !current);
       } else if (['Enter', 'NumpadEnter'].includes(event.code) && !event.repeat && !horde?.gameOver) {
         event.preventDefault();
-        socket.send({ type: 'shoot', yaw: camYaw.current });
+        shoot();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [horde?.gameOver]);
+  }, [horde?.gameOver, shoot]);
 
   useEffect(() => {
     if (horde?.gameOver) return undefined;
@@ -78,9 +146,7 @@ export default function GameScene({ me, players, game, horde }) {
       className="game-canvas"
       onPointerMove={(e) => { if (e.buttons & 2) camYaw.current -= e.movementX * 0.006; }}
       onPointerDown={(e) => {
-        if (e.button === 0 && !horde?.gameOver) {
-          socket.send({ type: 'shoot', yaw: camYaw.current });
-        }
+        if (e.button === 0) shoot();
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -92,6 +158,13 @@ export default function GameScene({ me, players, game, horde }) {
           <Environment preset="warehouse" background backgroundIntensity={0.12} environmentIntensity={0.25} />
         </Suspense>
         <CourseView />
+        {bullets.map((bullet) => (
+          <BulletTracer
+            key={bullet.id}
+            bullet={bullet}
+            onComplete={(id) => setBullets((current) => current.filter((shot) => shot.id !== id))}
+          />
+        ))}
         <LocalPlayer
           id={me.id}
           name={myName}
