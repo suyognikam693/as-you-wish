@@ -41,6 +41,8 @@ body { overflow: hidden; }
 .hud-help { position: absolute; bottom: 12px; left: 50%; padding: 7px 10px; transform: translateX(-50%); border-radius: 5px; background: rgba(23,33,43,.78); color: #fff; font-size: 13px; white-space: nowrap; }
 .horde-panel { position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.22); border-radius: 6px; background: rgba(23,33,43,.82); color: #fff; text-align: right; }
 .horde-panel span { color: #d3dce4; font-size: 13px; }
+.monster-warning { position: absolute; top: 78px; left: 50%; padding: 9px 16px; transform: translateX(-50%); border: 1px solid rgba(255,255,255,.35); border-radius: 6px; background: rgba(160,28,28,.9); color: #fff; font-size: 15px; font-weight: 800; letter-spacing: .12em; text-shadow: 0 1px 2px #000; animation: monster-warning-pulse .8s ease-in-out infinite alternate; }
+@keyframes monster-warning-pulse { to { background: rgba(110,18,18,.9); } }
 .crosshair { position: absolute; top: 50%; left: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%); filter: drop-shadow(0 1px 2px #000); }
 .crosshair::before, .crosshair::after { position: absolute; top: 50%; left: 50%; content: ""; background: #fff; transform: translate(-50%, -50%); }
 .crosshair::before { width: 2px; height: 18px; }

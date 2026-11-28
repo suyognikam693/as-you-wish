@@ -29,8 +29,8 @@ public class RoomGameService {
     private static final int MAX_ACTIVE_ZOMBIES = 3;
     private static final double ZOMBIE_TOUCH_DISTANCE = 1.15;
     private static final double ZOMBIE_SEPARATION_DISTANCE = 0.9;
-    private static final double ZOMBIE_SPAWN_MIN_DISTANCE = 12;
-    private static final double ZOMBIE_SPAWN_MAX_DISTANCE = 14;
+    private static final double ZOMBIE_SPAWN_MIN_DISTANCE = 40;
+    private static final double ZOMBIE_SPAWN_MAX_DISTANCE = 50;
     private static final long SHOT_COOLDOWN_MS = 200;
     private static final double SHOT_RANGE = 35;
     private static final double SHOT_RADIUS = 1.1;
