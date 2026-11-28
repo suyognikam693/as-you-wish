@@ -7,7 +7,7 @@ export default function MainMenu({ busy, onCreate, onJoin }) {
 
   return (
     <div className="screen">
-      <h1 className="title">AsYouWish</h1>
+      <h1 className="title">As you wish (Zombie mode)</h1>
       <p className="subtitle">Explore an open world with up to 8 players.</p>
 
       <div className="card">

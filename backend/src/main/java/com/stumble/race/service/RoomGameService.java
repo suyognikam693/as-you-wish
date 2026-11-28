@@ -239,7 +239,7 @@ public class RoomGameService {
         List<Player> players = room.getPlayers();
         if (players.isEmpty()) return;
         List<Zombie> zombies = room.getZombies();
-        double speed = Math.min(2.4, 1.35 + (room.getRound() - 1) * 0.12);
+        double speed = Math.min(4.8, 2 * (1.35 + (room.getRound() - 1) * 0.12));
         double[] xPositions = new double[zombies.size()];
         double[] zPositions = new double[zombies.size()];
         for (int i = 0; i < zombies.size(); i++) {
