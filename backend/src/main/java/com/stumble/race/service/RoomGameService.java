@@ -9,7 +9,10 @@ import com.stumble.race.game.OpenWorld;
 import com.stumble.race.model.Player;
 import com.stumble.race.model.Room;
 import com.stumble.race.model.RoomStatus;
+import com.stumble.race.model.Zombie;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -17,11 +20,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.socket.WebSocketSession;
 
 /**
- * Room lifecycle and player position relay for open-world exploration.
+ * Room lifecycle, player position relay, and shared zombie-wave simulation.
  */
 @Service
 public class RoomGameService {
     private static final Logger log = LoggerFactory.getLogger(RoomGameService.class);
+    private static final int ZOMBIES_PER_ROUND = 10;
+    private static final int MAX_ACTIVE_ZOMBIES = 3;
+    private static final double ZOMBIE_TOUCH_DISTANCE = 1.15;
+    private static final double ZOMBIE_SPAWN_MIN_DISTANCE = 12;
+    private static final double ZOMBIE_SPAWN_MAX_DISTANCE = 14;
+    private static final long SHOT_COOLDOWN_MS = 200;
+    private static final double SHOT_RANGE = 35;
+    private static final double SHOT_RADIUS = 1.1;
 
     private final RoomService roomService;
     private final ObjectMapper mapper = new ObjectMapper();
@@ -88,6 +99,9 @@ public class RoomGameService {
                 ArrayNode s = o.putArray("spawn");
                 s.add(spawn[0]).add(spawn[1]).add(spawn[2]);
             }
+            room.resetHorde();
+            spawnZombies(room);
+            addHordeFields(msg, room);
             room.setStatus(RoomStatus.EXPLORING);
             broadcast(room, msg);
         }
@@ -97,7 +111,7 @@ public class RoomGameService {
     public void move(Player p, JsonNode m) {
         Room room = p.getRoom();
         synchronized (room) {
-            if (room.getStatus() != RoomStatus.EXPLORING) return;
+            if (room.getStatus() != RoomStatus.EXPLORING || room.isGameOver()) return;
 
             double x = m.path("x").asDouble(Double.NaN);
             double y = m.path("y").asDouble(Double.NaN);
@@ -110,6 +124,48 @@ public class RoomGameService {
         }
     }
 
+    /** A room-shared shot; the server determines whether the aim ray intersects a zombie. */
+    public void shoot(Player p, JsonNode m) {
+        Room room = p.getRoom();
+        synchronized (room) {
+            if (room.getStatus() != RoomStatus.EXPLORING || room.isGameOver()) return;
+
+            double yaw = m.path("yaw").asDouble(Double.NaN);
+            if (!Double.isFinite(yaw)) return;
+            long now = System.currentTimeMillis();
+            if (now - p.getLastShotAt() < SHOT_COOLDOWN_MS) return;
+            p.setLastShotAt(now);
+
+            double dx = Math.sin(yaw);
+            double dz = Math.cos(yaw);
+            Zombie hit = null;
+            double nearest = SHOT_RANGE;
+            for (Zombie zombie : room.getZombies()) {
+                double zx = zombie.getX() - p.getX();
+                double zz = zombie.getZ() - p.getZ();
+                double along = zx * dx + zz * dz;
+                double across = Math.abs(zx * dz - zz * dx);
+                if (along >= 0 && along <= nearest && across <= SHOT_RADIUS) {
+                    nearest = along;
+                    hit = zombie;
+                }
+            }
+
+            ObjectNode result = obj("shot");
+            result.put("hit", hit != null);
+            if (hit != null) {
+                int health = hit.takeDamage();
+                result.put("health", health);
+                if (health <= 0) {
+                    room.getZombies().remove(hit);
+                    room.zombieKilled();
+                }
+                broadcastHorde(room);
+            }
+            p.send(result.toString());
+        }
+    }
+
     // ----------------------------------------------------------------- tick
 
     /** 20 Hz position relay for players exploring. */
@@ -118,7 +174,19 @@ public class RoomGameService {
         for (Room room : roomService.all()) {
             try {
                 synchronized (room) {
-                    if (room.getStatus() == RoomStatus.EXPLORING) broadcastState(room);
+                    if (room.getStatus() == RoomStatus.EXPLORING) {
+                        boolean hordeChanged = false;
+                        if (!room.isGameOver()) {
+                            moveZombies(room);
+                            hordeChanged = spawnZombies(room);
+                            if (touchingPlayer(room)) {
+                                room.setGameOver();
+                                hordeChanged = true;
+                            }
+                        }
+                        broadcastState(room);
+                        if (hordeChanged) broadcastHorde(room);
+                    }
                 }
             } catch (RuntimeException e) {
                 log.warn("tick failed for room {}", room.getCode(), e);
@@ -140,7 +208,95 @@ public class RoomGameService {
             o.put("ry", p.getRy());
             o.put("j", p.isJumping());
         }
+        addHordeFields(msg, room);
         broadcast(room, msg);
+    }
+
+    private boolean spawnZombies(Room room) {
+        List<Player> players = room.getPlayers();
+        boolean spawned = false;
+        while (players.size() > 0
+                && room.getZombies().size() < MAX_ACTIVE_ZOMBIES
+                && room.getSpawnedThisRound() < ZOMBIES_PER_ROUND) {
+            int playerIndex = room.getSpawnedThisRound() % players.size();
+            Player target = players.get(playerIndex);
+            ThreadLocalRandom random = ThreadLocalRandom.current();
+            double angle = target.getRy() + random.nextDouble(-0.2, 0.2);
+            double distance = random.nextDouble(ZOMBIE_SPAWN_MIN_DISTANCE, ZOMBIE_SPAWN_MAX_DISTANCE);
+            double x = target.getX() + Math.sin(angle) * distance;
+            double z = target.getZ() + Math.cos(angle) * distance;
+            Zombie zombie = new Zombie("z" + room.nextZombieId(), x, target.getY(), z);
+            zombie.move(x, z, angle + Math.PI);
+            room.getZombies().add(zombie);
+            room.zombieSpawned();
+            spawned = true;
+        }
+        return spawned;
+    }
+
+    private void moveZombies(Room room) {
+        List<Player> players = room.getPlayers();
+        if (players.isEmpty()) return;
+        double speed = Math.min(2.4, 1.35 + (room.getRound() - 1) * 0.12);
+        for (Zombie zombie : room.getZombies()) {
+            Player target = players.get(0);
+            double nearestSquared = Double.POSITIVE_INFINITY;
+            for (Player candidate : players) {
+                double dx = candidate.getX() - zombie.getX();
+                double dz = candidate.getZ() - zombie.getZ();
+                double distanceSquared = dx * dx + dz * dz;
+                if (distanceSquared < nearestSquared) {
+                    nearestSquared = distanceSquared;
+                    target = candidate;
+                }
+            }
+            double dx = target.getX() - zombie.getX();
+            double dz = target.getZ() - zombie.getZ();
+            double distance = Math.hypot(dx, dz);
+            if (distance > 0) {
+                double step = Math.min(distance, speed * 0.05);
+                zombie.move(
+                        zombie.getX() + dx / distance * step,
+                        zombie.getZ() + dz / distance * step,
+                        Math.atan2(dx, dz));
+            }
+        }
+    }
+
+    private boolean touchingPlayer(Room room) {
+        for (Zombie zombie : room.getZombies()) {
+            for (Player player : room.getPlayers()) {
+                if (Math.abs(player.getY() - zombie.getY()) < 2
+                        && Math.hypot(player.getX() - zombie.getX(), player.getZ() - zombie.getZ())
+                                <= ZOMBIE_TOUCH_DISTANCE) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void broadcastHorde(Room room) {
+        ObjectNode msg = obj("horde");
+        addHordeFields(msg, room);
+        broadcast(room, msg);
+    }
+
+    private void addHordeFields(ObjectNode msg, Room room) {
+        msg.put("round", room.getRound());
+        msg.put("kills", room.getKills());
+        msg.put("killsThisRound", room.getKillsThisRound());
+        msg.put("gameOver", room.isGameOver());
+        ArrayNode zombies = msg.putArray("zombies");
+        for (Zombie zombie : room.getZombies()) {
+            ObjectNode o = zombies.addObject();
+            o.put("id", zombie.getId());
+            o.put("x", zombie.getX());
+            o.put("y", zombie.getY());
+            o.put("z", zombie.getZ());
+            o.put("ry", zombie.getRy());
+            o.put("health", zombie.getHealth());
+        }
     }
 
     private void broadcastLobby(Room room) {

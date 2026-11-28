@@ -12,6 +12,7 @@ public class Player {
     private volatile Room room;
     private volatile double x, y, z, ry;
     private volatile boolean jumping;
+    private long lastShotAt;
 
     public Player(String id, String name, WebSocketSession session) {
         this.id = id;
@@ -28,6 +29,8 @@ public class Player {
     public double getZ() { return z; }
     public double getRy() { return ry; }
     public boolean isJumping() { return jumping; }
+    public long getLastShotAt() { return lastShotAt; }
+    public void setLastShotAt(long lastShotAt) { this.lastShotAt = lastShotAt; }
 
     public void setPosition(double x, double y, double z, double ry, boolean jumping) {
         this.x = x; this.y = y; this.z = z; this.ry = ry; this.jumping = jumping;

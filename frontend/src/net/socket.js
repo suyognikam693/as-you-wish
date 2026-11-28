@@ -1,5 +1,5 @@
 import { WS_URL } from '../config';
-import { net, applyState } from './netState';
+import { net, applyHorde, applyState } from './netState';
 
 /** Thin wrapper around a native WebSocket: JSON messages, listeners, intentional-close tracking. */
 class GameSocket {
@@ -22,6 +22,11 @@ class GameSocket {
         let msg;
         try { msg = JSON.parse(e.data); } catch { return; }
         if (msg.type === 'state') { applyState(msg); return; } // high frequency: bypass React
+        if (msg.type === 'horde') {
+          applyHorde(msg);
+          this.emit(msg);
+          return;
+        }
         this.emit(msg);
       };
       ws.onclose = () => {

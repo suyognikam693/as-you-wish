@@ -17,8 +17,8 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 /**
- * Client -> server messages: join {code,name} | start | move {x,y,z,ry,j}
- * Server -> client messages: joined, lobby, explore, state, error (see README).
+ * Client -> server messages: join {code,name} | start | move {x,y,z,ry,j} | shoot {yaw}
+ * Server -> client messages: joined, lobby, explore, state, horde, shot, error (see README).
  */
 @Component
 public class GameWebSocketHandler extends TextWebSocketHandler {
@@ -47,6 +47,7 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
 
             switch (type) {
                 case "move" -> roomGame.move(player, msg);
+                case "shoot" -> roomGame.shoot(player, msg);
                 case "start" -> roomGame.start(player);
                 default -> { /* ignore unknown messages */ }
             }

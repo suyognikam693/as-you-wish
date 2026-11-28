@@ -12,8 +12,15 @@ public class Room {
     private final String code;
     private final long createdAt = System.currentTimeMillis();
     private final Map<String, Player> players = new LinkedHashMap<>();
+    private final List<Zombie> zombies = new ArrayList<>();
     private String hostId;
     private RoomStatus status = RoomStatus.LOBBY;
+    private int round = 1;
+    private int kills;
+    private int killsThisRound;
+    private int spawnedThisRound;
+    private long nextZombieId = 1;
+    private boolean gameOver;
 
     public Room(String code) { this.code = code; }
 
@@ -41,4 +48,36 @@ public class Room {
     public synchronized String getHostId() { return hostId; }
     public synchronized RoomStatus getStatus() { return status; }
     public synchronized void setStatus(RoomStatus status) { this.status = status; }
+    public synchronized List<Zombie> getZombies() { return zombies; }
+    public synchronized int getRound() { return round; }
+    public synchronized int getKills() { return kills; }
+    public synchronized int getKillsThisRound() { return killsThisRound; }
+    public synchronized int getSpawnedThisRound() { return spawnedThisRound; }
+    public synchronized long nextZombieId() { return nextZombieId++; }
+    public synchronized boolean isGameOver() { return gameOver; }
+
+    public synchronized void resetHorde() {
+        zombies.clear();
+        round = 1;
+        kills = 0;
+        killsThisRound = 0;
+        spawnedThisRound = 0;
+        nextZombieId = 1;
+        gameOver = false;
+    }
+
+    public synchronized void zombieSpawned() { spawnedThisRound++; }
+
+    public synchronized void zombieKilled() {
+        kills++;
+        killsThisRound++;
+        if (killsThisRound == 10) {
+            round++;
+            killsThisRound = 0;
+            spawnedThisRound = 0;
+            zombies.clear();
+        }
+    }
+
+    public synchronized void setGameOver() { gameOver = true; }
 }

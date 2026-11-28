@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import * as api from './net/api';
-import { net, resetNet } from './net/netState';
+import { applyHorde, net, resetNet } from './net/netState';
 import { socket } from './net/socket';
 import GameScene from './game/GameScene';
 import HUD from './ui/HUD';
@@ -14,11 +14,12 @@ export default function App() {
   const [me, setMe] = useState(null); // { id, code }
   const [lobby, setLobby] = useState(null); // { hostId, status, players, maxPlayers }
   const [game, setGame] = useState(null); // { spawns }
+  const [horde, setHorde] = useState(null);
 
   const backToMenu = (message = '') => {
     socket.close();
     resetNet();
-    setMe(null); setLobby(null); setGame(null);
+    setMe(null); setLobby(null); setGame(null); setHorde(null);
     setScreen('menu');
     setError(message);
   };
@@ -35,7 +36,12 @@ export default function App() {
           if (msg.status === 'LOBBY') { setScreen('lobby'); setGame(null); }
           break;
         case 'explore':
+          if (!Number.isInteger(msg.round) || !Array.isArray(msg.zombies)) {
+            backToMenu('The game server is out of date. Restart the backend, then create a new room.');
+            return;
+          }
           net.remote = {};
+          setHorde(applyHorde(msg));
           for (const pl of msg.players) {
             if (pl.id === net.selfId) continue;
             const [x, y, z] = pl.spawn;
@@ -43,6 +49,9 @@ export default function App() {
           }
           setGame({ spawns: msg.players });
           setScreen('game');
+          break;
+        case 'horde':
+          setHorde({ ...msg, zombies: msg.zombies || [] });
           break;
         case 'error':
           setError(msg.message);
@@ -96,8 +105,8 @@ export default function App() {
 
       {screen === 'game' && me && lobby && game && (
         <>
-          <GameScene key={me.code} me={me} players={lobby.players} game={game} />
-          <HUD me={me} players={lobby.players} code={me.code} onLeave={() => backToMenu()} />
+          <GameScene key={me.code} me={me} players={lobby.players} game={game} horde={horde} />
+          <HUD me={me} players={lobby.players} code={me.code} horde={horde} onLeave={() => backToMenu()} />
         </>
       )}
     </>

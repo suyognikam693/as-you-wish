@@ -1,6 +1,6 @@
 # AsYouWish
 
-A lightweight multiplayer open-world exploration game. Create a room, invite up to 7 other players, and walk around together. There are no races, obstacles, scores, or timers.
+A lightweight multiplayer open-world exploration game. Create a room, invite up to 7 other players, and survive zombie waves together.
 
 ```
 backend/    Spring Boot 3.2 (Java 17): REST room API + WebSocket game server
@@ -32,8 +32,9 @@ Open http://localhost:5173.
 1. Open the game in two or more browser windows.
 2. Enter a username and create a room. Share the 5-letter code with friends so they can join.
 3. The host clicks **Start exploring** to enter the world with everyone in the room.
-4. Move with **W/A/S/D** or the arrow keys. Press **Space** to jump and use **Q/E** or mouse-drag to turn the camera.
-5. Select **Leave room** at any time to return to the main menu.
+4. Explore with a flashlight. Move with **W/A/S/D** or the arrow keys, press **Space** to jump, use **Enter** or **left-click** to shoot, press **C** to switch first-/third-person camera, and use **Q/E** or **right-drag** to look around.
+5. Zombies spawn nearby and chase the group. Each takes two hits; kill 10 to advance to the next round. If a zombie reaches a player, the shared game ends.
+6. Select **Leave room** at any time to return to the main menu.
 
 Rooms support up to 8 players. Closing a tab removes that player; if the host leaves, another player becomes host. Empty rooms are deleted.
 
@@ -41,7 +42,7 @@ For other devices on your network, open `http://<LAN-IP>:5173` and allow ports 5
 
 ## How it works
 
-The server manages room membership, host assignment, and the room lifecycle (`LOBBY → EXPLORING`). While a room is exploring, clients send player positions 20 times per second and the server relays them to the other players. Player movement and collision with the world are simulated on each client. The only world model is `frontend/public/models/ground.glb`.
+The server manages room membership, host assignment, room-shared zombie rounds, shooting hits, and game-over state. While a room is exploring, clients send player positions 20 times per second and the server relays them to the other players. Player movement and collision with the world are simulated on each client; zombie movement and health are server-authoritative. The environment model is `frontend/public/models/ground.glb`, and the zombie character is `frontend/public/models/characters/zombie.glb`.
 
 ### REST
 | Method | Path | Purpose |
@@ -52,8 +53,8 @@ The server manages room membership, host assignment, and the room lifecycle (`LO
 ### WebSocket `/ws` (JSON)
 | Direction | Message |
 |---|---|
-| client → server | `{type:"join", code, name}`, `{type:"start"}`, `{type:"move", x,y,z,ry,j}` |
-| server → client | `joined`, `lobby` (players, host, status), `explore` (player spawns), `state` (all positions), `error` |
+| client → server | `{type:"join", code, name}`, `{type:"start"}`, `{type:"move", x,y,z,ry,j}`, `{type:"shoot", yaw}` |
+| server → client | `joined`, `lobby` (players, host, status), `explore` (player spawns and initial horde), `state` (positions and zombie snapshots), `horde` (round, kills, active zombies, game-over state), `shot`, `error` |
 
 ### Code map
 - `backend/.../service/RoomGameService.java` – room lifecycle and position relay
@@ -62,6 +63,7 @@ The server manages room membership, host assignment, and the room lifecycle (`LO
 - `frontend/src/game/CourseView.jsx` – loads the ground model
 - `frontend/src/game/physics.js` – movement and ground collisions
 - `frontend/src/game/LocalPlayer.jsx` / `RemotePlayer.jsx` / `CameraController.jsx`
+- `frontend/src/game/Zombie.jsx` – animated zombie model and health display
 - `frontend/src/net/` – socket manager, REST client, shared network state
 
 ## Custom characters

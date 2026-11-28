@@ -12,7 +12,7 @@ import { socket } from '../net/socket';
 /**
  * The locally controlled player. Physics runs here and positions are sent to the server at 20 Hz.
  */
-export default function LocalPlayer({ id, name, spawn, camYaw, playerRef }) {
+export default function LocalPlayer({ id, name, spawn, camYaw, playerRef, gameOver, isFirstPerson }) {
   const group = useRef();
   const anim = useRef('idle');
   const keys = useKeyboard();
@@ -21,14 +21,15 @@ export default function LocalPlayer({ id, name, spawn, camYaw, playerRef }) {
   if (!playerRef.current) playerRef.current = createPlayerState(spawn);
 
   useFrame((_, delta) => {
+    if (gameOver) return;
     const p = playerRef.current;
     const dt = Math.min(delta, 0.05);
 
     const k = keys.current;
-    const right = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
+    const right = (k.KeyE || k.ArrowRight ? 1 : 0) - (k.KeyQ || k.ArrowLeft ? 1 : 0);
     const fwd = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
-    if (k.KeyQ) camYaw.current += 1.8 * dt;
-    if (k.KeyE) camYaw.current -= 1.8 * dt;
+    if (k.KeyA) camYaw.current += 1.8 * dt;
+    if (k.KeyD) camYaw.current -= 1.8 * dt;
 
     // Movement is relative to the camera. Camera looks along (sin yaw, cos yaw); its right is (-cos yaw, sin yaw).
     const yaw = camYaw.current;
@@ -44,12 +45,11 @@ export default function LocalPlayer({ id, name, spawn, camYaw, playerRef }) {
     }
 
     if (Math.hypot(p.vx, p.vz) > 0.8) p.ry = lerpAngle(p.ry, Math.atan2(p.vx, p.vz), Math.min(1, 15 * dt));
+    anim.current = !p.grounded ? 'jump' : Math.hypot(p.vx, p.vz) > 1 ? 'run' : 'idle';
 
     if (p.y < VOID_Y) {
       Object.assign(p, { x: spawn[0], y: spawn[1], z: spawn[2], vx: 0, vy: 0, vz: 0, grounded: false });
     }
-
-    anim.current = !p.grounded ? 'jump' : Math.hypot(p.vx, p.vz) > 1 ? 'run' : 'idle';
 
     sendTimer.current += delta;
     if (sendTimer.current >= 0.05) {
@@ -57,13 +57,13 @@ export default function LocalPlayer({ id, name, spawn, camYaw, playerRef }) {
       socket.send({ type: 'move', x: p.x, y: p.y, z: p.z, ry: p.ry, j: !p.grounded });
     }
 
+    net.self.x = p.x; net.self.y = p.y; net.self.z = p.z;
     group.current.position.set(p.x, p.y, p.z);
     group.current.rotation.y = p.ry;
-    net.self.x = p.x; net.self.y = p.y; net.self.z = p.z;
   });
 
   return (
-    <group ref={group} position={spawn}>
+    <group ref={group} position={spawn} visible={!isFirstPerson}>
       <Character color={colorFromId(id)} name={name} animRef={anim} isSelf />
     </group>
   );
