@@ -8,6 +8,7 @@ import RemotePlayer from './RemotePlayer';
 import Zombie from './Zombie';
 import { net } from '../net/netState';
 import { socket } from '../net/socket';
+import HUD from '../ui/HUD';
 
 function BulletTracer({ bullet, onComplete }) {
   const mesh = useRef();
