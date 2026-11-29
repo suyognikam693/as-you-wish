@@ -3,7 +3,6 @@ import * as api from './net/api';
 import { applyHorde, net, resetNet } from './net/netState';
 import { socket } from './net/socket';
 import GameScene from './game/GameScene';
-import HUD from './ui/HUD';
 import Lobby from './ui/Lobby';
 import MainMenu from './ui/MainMenu';
 
@@ -105,8 +104,14 @@ export default function App() {
 
       {screen === 'game' && me && lobby && game && (
         <>
-          <GameScene key={me.code} me={me} players={lobby.players} game={game} horde={horde} />
-          <HUD me={me} players={lobby.players} code={me.code} horde={horde} onLeave={() => backToMenu()} />
+          <GameScene
+            key={me.code}
+            me={me}
+            players={lobby.players}
+            game={game}
+            horde={horde}
+            onLeave={() => backToMenu()}
+          />
         </>
       )}
     </>

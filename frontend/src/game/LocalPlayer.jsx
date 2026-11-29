@@ -12,7 +12,7 @@ import { socket } from '../net/socket';
 /**
  * The locally controlled player. Physics runs here and positions are sent to the server at 20 Hz.
  */
-export default function LocalPlayer({ id, name, spawn, camYaw, playerRef, gameOver, isFirstPerson }) {
+export default function LocalPlayer({ id, name, spawn, camYaw, playerRef, gameOver, isFirstPerson, touchControls }) {
   const group = useRef();
   const anim = useRef('idle');
   const keys = useKeyboard();
@@ -26,8 +26,10 @@ export default function LocalPlayer({ id, name, spawn, camYaw, playerRef, gameOv
     const dt = Math.min(delta, 0.05);
 
     const k = keys.current;
-    const right = (k.KeyE || k.ArrowRight ? 1 : 0) - (k.KeyQ || k.ArrowLeft ? 1 : 0);
-    const fwd = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
+    const right = (k.KeyE || k.ArrowRight ? 1 : 0) - (k.KeyQ || k.ArrowLeft ? 1 : 0)
+      + touchControls.current.moveX;
+    const fwd = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0)
+      + touchControls.current.moveY;
     if (k.KeyA) camYaw.current += 1.8 * dt;
     if (k.KeyD) camYaw.current -= 1.8 * dt;
 
@@ -40,7 +42,7 @@ export default function LocalPlayer({ id, name, spawn, camYaw, playerRef, gameOv
 
     accumulator.current += dt;
     while (accumulator.current >= FIXED_DT) {
-      stepPlayer(p, { dx, dz, jump: !!k.Space }, FIXED_DT);
+      stepPlayer(p, { dx, dz, jump: !!k.Space || touchControls.current.jump }, FIXED_DT);
       accumulator.current -= FIXED_DT;
     }
 

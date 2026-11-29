@@ -39,15 +39,20 @@ function BulletTracer({ bullet, onComplete }) {
 }
 
 /** The open world. `players` is the room's player list ({id,name}); `game` has player spawns. */
-export default function GameScene({ me, players, game, horde }) {
+export default function GameScene({ me, players, game, horde, onLeave }) {
   const camYaw = useRef(0);
   const playerRef = useRef(null);
+  const touchControls = useRef({ moveX: 0, moveY: 0, jump: false });
+  const touchCameraPointer = useRef(null);
   const nextBulletId = useRef(0);
   const [bullets, setBullets] = useState([]);
   const [isFirstPerson, setIsFirstPerson] = useState(true);
   const mine = game.spawns.find((s) => s.id === me.id);
   const spawn = mine ? mine.spawn : [0, 0.05, 0];
   const myName = players.find((player) => player.id === me.id)?.name || 'You';
+  const toggleCamera = useCallback(() => {
+    if (!horde?.gameOver) setIsFirstPerson((current) => !current);
+  }, [horde?.gameOver]);
 
   const shoot = useCallback(() => {
     if (horde?.gameOver) return;
@@ -144,9 +149,40 @@ export default function GameScene({ me, players, game, horde }) {
   return (
     <div
       className="game-canvas"
-      onPointerMove={(e) => { if (e.buttons & 2) camYaw.current -= e.movementX * 0.006; }}
+      onPointerMove={(e) => {
+        const touch = touchCameraPointer.current;
+        if (e.pointerType === 'touch' && touch?.id === e.pointerId) {
+          const deltaX = e.clientX - touch.x;
+          if (Math.hypot(e.clientX - touch.startX, e.clientY - touch.startY) > 8) touch.moved = true;
+          camYaw.current -= deltaX * 0.006;
+          touch.x = e.clientX;
+        } else if (e.buttons & 2) {
+          camYaw.current -= e.movementX * 0.006;
+        }
+      }}
       onPointerDown={(e) => {
-        if (e.button === 0) shoot();
+        if (e.pointerType === 'touch') {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          touchCameraPointer.current = {
+            id: e.pointerId,
+            x: e.clientX,
+            startX: e.clientX,
+            startY: e.clientY,
+            moved: false,
+          };
+        } else if (e.button === 0) {
+          shoot();
+        }
+      }}
+      onPointerUp={(e) => {
+        const touch = touchCameraPointer.current;
+        if (touch?.id === e.pointerId) {
+          if (!touch.moved) shoot();
+          touchCameraPointer.current = null;
+        }
+      }}
+      onPointerCancel={(e) => {
+        if (touchCameraPointer.current?.id === e.pointerId) touchCameraPointer.current = null;
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -173,6 +209,7 @@ export default function GameScene({ me, players, game, horde }) {
           playerRef={playerRef}
           gameOver={horde?.gameOver}
           isFirstPerson={isFirstPerson}
+          touchControls={touchControls}
         />
         {(horde?.zombies || []).map((zombie) => <Zombie key={zombie.id} id={zombie.id} />)}
         {players.filter((p) => p.id !== me.id).map((p) => (
@@ -180,6 +217,15 @@ export default function GameScene({ me, players, game, horde }) {
         ))}
         <CameraController playerRef={playerRef} camYaw={camYaw} isFirstPerson={isFirstPerson} />
       </Canvas>
+      <HUD
+        me={me}
+        players={players}
+        code={me.code}
+        horde={horde}
+        onLeave={onLeave}
+        onToggleCamera={toggleCamera}
+        touchControls={touchControls}
+      />
     </div>
   );
 }
