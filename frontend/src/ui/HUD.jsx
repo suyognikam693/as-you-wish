@@ -45,7 +45,7 @@ function TouchJoystick({ touchControls }) {
   );
 }
 
-export default function HUD({ me, players, code, horde, onLeave, onToggleCamera, touchControls }) {
+export default function HUD({ me, players, code, horde, onLeave, onToggleCamera, onShoot, touchControls }) {
   const [monsterNearby, setMonsterNearby] = useState(false);
   const jumpPointer = useRef(null);
   const name = players.find((p) => p.id === me.id)?.name;
@@ -92,31 +92,36 @@ export default function HUD({ me, players, code, horde, onLeave, onToggleCamera,
       {!horde?.gameOver && (
         <div className="mobile-controls">
           <TouchJoystick touchControls={touchControls} />
-          <button
-            className="touch-jump"
-            aria-label="Jump"
-            onPointerDown={(event) => {
-              event.preventDefault();
-              event.currentTarget.setPointerCapture(event.pointerId);
-              jumpPointer.current = event.pointerId;
-              touchControls.current.jump = true;
-            }}
-            onPointerUp={(event) => {
-              if (jumpPointer.current === event.pointerId) {
+          <div className="mobile-top-actions">
+            <button className="mobile-action exit-action" onClick={onLeave} aria-label="Exit game">EXIT</button>
+            <button className="mobile-action" onClick={onToggleCamera} aria-label="Switch camera">CAMERA</button>
+          </div>
+          <div className="mobile-actions">
+            <button
+              className="touch-action-button"
+              aria-label="Jump"
+              onPointerDown={(event) => {
+                event.preventDefault();
+                event.currentTarget.setPointerCapture(event.pointerId);
+                jumpPointer.current = event.pointerId;
+                touchControls.current.jump = true;
+              }}
+              onPointerUp={(event) => {
+                if (jumpPointer.current === event.pointerId) {
+                  jumpPointer.current = null;
+                  touchControls.current.jump = false;
+                }
+              }}
+              onPointerCancel={() => {
                 jumpPointer.current = null;
                 touchControls.current.jump = false;
-              }
-            }}
-            onPointerCancel={() => {
-              jumpPointer.current = null;
-              touchControls.current.jump = false;
-            }}
-          >
-            JUMP
-          </button>
-          <div className="mobile-actions">
-            <button className="mobile-action" onClick={onToggleCamera} aria-label="Switch camera">CAMERA</button>
-            <button className="mobile-action exit-action" onClick={onLeave} aria-label="Exit game">EXIT</button>
+              }}
+            >
+              JUMP
+            </button>
+            <button className="touch-action-button shoot-action" onClick={onShoot} aria-label="Shoot">
+              SHOOT
+            </button>
           </div>
         </div>
       )}

@@ -225,6 +225,7 @@ export default function GameScene({ me, players, game, horde, onLeave }) {
         horde={horde}
         onLeave={onLeave}
         onToggleCamera={toggleCamera}
+        onShoot={shoot}
         touchControls={touchControls}
       />
     </div>

@@ -70,10 +70,10 @@ body { overflow: hidden; }
   .game-canvas { touch-action: none; }
   .hud-help,
   .hud-panel .leave-button { display: none; }
-  .hud-panel { top: 10px; left: 10px; right: auto; padding: 8px 10px; }
+  .hud-panel { top: 66px; left: 10px; right: auto; padding: 8px 10px; }
   .hud-panel span,
   .horde-panel span { font-size: 11px; }
-  .horde-panel { top: 10px; right: 10px; padding: 8px 10px; }
+  .horde-panel { top: 10px; right: 50%; padding: 8px 10px; transform: translateX(50%); }
   .mobile-controls { display: block; position: absolute; inset: 0; pointer-events: none; }
   .touch-joystick {
     position: absolute;
@@ -98,10 +98,24 @@ body { overflow: hidden; }
     transform: translate(-50%, -50%);
     pointer-events: none;
   }
-  .touch-jump {
+  .mobile-top-actions {
     position: absolute;
-    bottom: max(42px, calc(env(safe-area-inset-bottom) + 24px));
-    left: max(154px, calc(env(safe-area-inset-left) + 134px));
+    top: max(10px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    display: flex;
+    justify-content: space-between;
+    pointer-events: auto;
+  }
+  .mobile-actions {
+    position: absolute;
+    right: max(18px, env(safe-area-inset-right));
+    bottom: max(18px, env(safe-area-inset-bottom));
+    display: flex;
+    gap: 12px;
+    pointer-events: auto;
+  }
+  .touch-action-button {
     width: 72px;
     height: 72px;
     border: 2px solid rgba(255,255,255,.7);
@@ -113,14 +127,6 @@ body { overflow: hidden; }
     font-weight: 800;
     pointer-events: auto;
     touch-action: none;
-  }
-  .mobile-actions {
-    position: absolute;
-    right: max(16px, env(safe-area-inset-right));
-    bottom: max(18px, env(safe-area-inset-bottom));
-    display: flex;
-    gap: 10px;
-    pointer-events: auto;
   }
   .mobile-action {
     min-width: 62px;
@@ -136,7 +142,8 @@ body { overflow: hidden; }
     touch-action: manipulation;
   }
   .exit-action { background: rgba(145,42,38,.9); }
-  .touch-jump:active,
+  .shoot-action { background: rgba(160,55,40,.9); }
+  .touch-action-button:active,
   .mobile-action:active { filter: brightness(1.25); }
 }
 
